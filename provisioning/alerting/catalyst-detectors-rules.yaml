@@ -12,6 +12,13 @@
 #     math expression (refId FIRE), never in the SQL, so zero rows can only mean
 #     the pipeline or ClickHouse is broken.
 #   - noDataState and execErrState are Alerting: a dead signal pages.
+#     EXCEPT the two ctc3004 rules, whose execErrState is KeepLast (Lantern
+#     2026-12-20, CTC-12427): in 60 days (10-21 to 12-20) they paged 1,917
+#     times on a query error or timeout (reconcile_not_running 609,
+#     repo_sync_failing 1,308) and 0 times on data, while ClickHouse logged one
+#     failed query. On an error they now keep their last state. A dead store
+#     still pages through ctc3003_ready_work_stranded (execErrState Alerting),
+#     and no data still pages all three.
 #   - Each rule was replayed through Grafana's /api/v1/eval at a known-good and
 #     a known-bad time before it was armed. The replay times are on the tickets.
 #   - Descriptions say what to do first, not only what is wrong.
@@ -157,7 +164,17 @@ groups:
           type: __expr__
           uid: __expr__
     noDataState: Alerting
-    execErrState: Alerting
+    execErrState: KeepLast
+
+# The reconcile age rule runs every 5 minutes, not every minute (Lantern 2026-12-20, from the
+# observability cost review): each run scans one day of otel_logs, about 0.8 GB, 6.8 TB a week
+# at 1m. It fires at 90 minutes of silence, so it may now fire up to 5 minutes later. Its own
+# group, so the other two detectors keep their 1m interval. Same uid, so Grafana moves the rule.
+- orgId: 1
+  name: catalyst-detectors-5m
+  folder: Catalyst Alerts
+  interval: 5m
+  rules:
   - uid: ctc3004_reconcile_not_running
     title: A tenant's sync reconcile has not run for 90 minutes
     condition: FIRE
@@ -209,7 +226,7 @@ groups:
           type: __expr__
           uid: __expr__
     noDataState: Alerting
-    execErrState: Alerting
+    execErrState: KeepLast
 
 # CTC-7104: retired. Grafana keeps a provisioned rule whose file entry is removed, so each
 # retired uid is listed here and deleted on the next otel-grafana restart.
