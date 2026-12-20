@@ -158,6 +158,16 @@ groups:
           uid: __expr__
     noDataState: Alerting
     execErrState: Alerting
+
+# The reconcile age rule runs every 5 minutes, not every minute (Lantern 2026-12-20, from the
+# observability cost review): each run scans one day of otel_logs, about 0.8 GB, 6.8 TB a week
+# at 1m. It fires at 90 minutes of silence, so it may now fire up to 5 minutes later. Its own
+# group, so the other two detectors keep their 1m interval. Same uid, so Grafana moves the rule.
+- orgId: 1
+  name: catalyst-detectors-5m
+  folder: Catalyst Alerts
+  interval: 5m
+  rules:
   - uid: ctc3004_reconcile_not_running
     title: A tenant's sync reconcile has not run for 90 minutes
     condition: FIRE
